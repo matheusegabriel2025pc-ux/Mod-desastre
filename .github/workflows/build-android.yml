@@ -1,1 +1,64 @@
+name: Build Natural Disasters for Horizon Android
 
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check source archive
+        run: |
+          test -f NaturalDisasters_DevPart_0.6.1_Android_CI_Source.zip || {
+            echo "::error::Envie o ZIP NaturalDisasters_DevPart_0.6.1_Android_CI_Source.zip para a raiz do repositorio."
+            exit 1
+          }
+
+      - name: Extract source
+        run: unzip -q NaturalDisasters_DevPart_0.6.1_Android_CI_Source.zip
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android NDK
+        run: sdkmanager "ndk;27.2.12479018"
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk
+
+      - name: Install Horizon mod packer
+        run: |
+          git clone --depth 1 --branch android-port https://github.com/Rayan-XOO/horizon.git /tmp/horizon
+          cargo install --path /tmp/horizon/crates/cargo-horizon-mod
+
+      - name: Build Android mod
+        working-directory: NaturalDisasters_DevPart_0.6.1
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+          export ANDROID_NDK_ROOT="$ANDROID_NDK_HOME"
+          test -d "$ANDROID_NDK_HOME"
+          cargo horizon-mod android
+
+      - name: Upload .hnmod
+        uses: actions/upload-artifact@v4
+        with:
+          name: natural-disasters-hnmod
+          path: NaturalDisasters_DevPart_0.6.1/target/horizon-mod/natural_disasters.hnmod
+          if-no-files-found: error
